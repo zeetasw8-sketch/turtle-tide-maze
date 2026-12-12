@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turtle Tide Maze — collect the pearls, beat the tide</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
+    background: linear-gradient(160deg, #073b4c 0%, #0a5c6e 55%, #0e7d86 100%);
+    color: #eafaf6; min-height: 100vh; padding: 6px 14px;
+  }
+  header { display: flex; align-items: center; gap: 14px; max-width: 1252px; margin: 0 auto 6px; }
+  h1 { font-size: 25px; letter-spacing: .5px; color: #ffe8a3; text-shadow: 0 2px 0 #b3541e; white-space: nowrap; }
+  .tagline { font-size: 13.5px; color: #bfeef2; }
+  .hud { margin-left: auto; display: flex; gap: 8px; }
+  .chip {
+    background: rgba(4, 47, 61, .82); border: 2px solid #2ec4b6; border-radius: 12px;
+    padding: 4px 12px; text-align: center; min-width: 86px;
+  }
+  .chip b { display: block; font-size: 20px; color: #fff; line-height: 1.1; }
+  .chip span { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: #8fd8dc; }
+  main { display: flex; gap: 12px; max-width: 1252px; margin: 0 auto; align-items: stretch; }
+  .stage { position: relative; flex: 0 0 auto; }
+  canvas#maze {
+    display: block; width: 792px; height: 396px; border-radius: 16px; border: 3px solid #ffd166;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45); background: #f4e3b2; cursor: pointer;
+  }
+  aside {
+    flex: 1 1 auto; background: rgba(4, 47, 61, .82); border: 2px solid #2ec4b6;
+    border-radius: 16px; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px;
+  }
+  aside h2 { font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: #ffd166; }
+  canvas#minimap { width: 100%; height: 146px; border-radius: 10px; background: #06303e; border: 1px solid #2ec4b6; }
+  .tidebar { height: 16px; border-radius: 8px; background: #06303e; border: 1px solid #2ec4b6; overflow: hidden; }
+  .tidefill { height: 100%; width: 0%; background: linear-gradient(90deg, #2ec4b6, #118ab2, #ef476f); transition: width .3s linear; }
+  .row { display: flex; justify-content: space-between; font-size: 14px; }
+  .row b { color: #ffe8a3; }
+  .keys { font-size: 12.5px; line-height: 1.55; color: #cdeef0; }
+  .keys b { color: #fff; background: #0a5c6e; border: 1px solid #2ec4b6; border-radius: 5px; padding: 0 5px; }
+  .buttons { display: flex; gap: 8px; margin-top: auto; }
+  button {
+    flex: 1; font: inherit; font-weight: bold; font-size: 14px; cursor: pointer;
+    color: #073b4c; background: #ffd166; border: 0; border-radius: 10px; padding: 8px 4px;
+  }
+  button:hover { background: #ffe8a3; }
+  button.ghost { background: transparent; color: #bfeef2; border: 2px solid #2ec4b6; }
+  .overlay {
+    position: absolute; inset: 0; border-radius: 16px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 24px;
+    background: rgba(4, 40, 54, .78); backdrop-filter: blur(2px);
+  }
+  .overlay h2 { font-size: 40px; color: #ffe8a3; text-shadow: 0 3px 0 #b3541e; }
+  .overlay p { font-size: 16px; max-width: 560px; line-height: 1.5; color: #eafaf6; }
+  .overlay .big { font-size: 20px; color: #ffd166; font-weight: bold; }
+  .overlay button { flex: 0 0 auto; padding: 12px 34px; font-size: 18px; border-radius: 14px; }
+  .hidden { display: none !important; }
+  footer { max-width: 1252px; margin: 8px auto 0; font-size: 12px; color: #8fd8dc; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🐢 Turtle Tide Maze</h1>
+  <div class="tagline">Collect <b>3 tide pearls</b>, open the lagoon gate, and swim out before the tide floods the reef!</div>
+  <div class="hud">
+    <div class="chip"><b id="hud-time">0:00.0</b><span>Time</span></div>
+    <div class="chip"><b id="hud-steps">0</b><span>Steps</span></div>
+    <div class="chip"><b id="hud-pearls">○ ○ ○</b><span>Pearls</span></div>
+    <div class="chip"><b id="hud-level">1</b><span>Reef</span></div>
+    <div class="chip"><b id="hud-score">0</b><span>Score</span></div>
+  </div>
+</header>
+<main>
+  <div class="stage">
+    <canvas id="maze" width="832" height="416"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="ov-title">Turtle Tide Maze</h2>
+      <p id="ov-text">You are <b>Pip the turtle</b>. The reef maze hides <b>3 glowing pearls</b> — gather them all to unlock the golden lagoon gate, then reach it before the rising tide floods your path. Watch out for the grumpy brine crabs!</p>
+      <p class="big" id="ov-stats"></p>
+      <button id="ov-button">▶ Start swimming</button>
+      <p style="font-size:13px">Move: <b>W A S D</b> / arrow keys, or <b>click</b> a spot to swim there · <b>Shift</b> dash · <b>P</b> pause</p>
+    </div>
+  </div>
+  <aside>
+    <h2>🗺️ Reef map — fills as you explore</h2>
+    <canvas id="minimap" width="368" height="176"></canvas>
+    <div>
+      <div class="row"><span>🌊 Rising tide</span><b id="tide-label">low</b></div>
+      <div class="tidebar"><div class="tidefill" id="tide-fill"></div></div>
+    </div>
+    <div class="row"><span>❤️ Hearts</span><b id="hearts">♥ ♥ ♥</b></div>
+    <div class="row"><span>🏆 Best escape</span><b id="best">—</b></div>
+    <div class="keys">
+      <b>WASD</b>/<b>←↑↓→</b> swim &nbsp; <b>Click</b> swim to spot<br>
+      <b>Shift</b> dash &nbsp; <b>P</b> pause &nbsp; <b>R</b> new maze &nbsp; <b>M</b> sound
+    </div>
+    <div class="buttons">
+      <button id="btn-new">↻ New maze</button>
+      <button id="btn-pause" class="ghost">⏸ Pause</button>
+      <button id="btn-sound" class="ghost">🔊 Sound</button>
+    </div>
+  </aside>
+</main>
+<footer>
+  <span>Every reef is generated fresh — pearls, crabs and the gate are never in the same place twice.</span>
+  <span id="foot-status">Find the 3 pearls to open the gate.</span>
+</footer>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
